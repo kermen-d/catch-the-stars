@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Лови звёзды</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      color: #fff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 20% 20%, #5b7cfa 0, transparent 32%),
+        radial-gradient(circle at 80% 75%, #a34ce8 0, transparent 30%),
+        linear-gradient(135deg, #171b4b, #29205e 55%, #3b2468);
+    }
+
+    main {
+      width: min(100%, 560px);
+      padding: 64px 32px;
+      text-align: center;
+      border: 1px solid rgb(255 255 255 / 20%);
+      border-radius: 28px;
+      background: rgb(255 255 255 / 10%);
+      box-shadow: 0 24px 70px rgb(9 8 35 / 35%);
+      backdrop-filter: blur(12px);
+    }
+
+    .game-icon {
+      display: grid;
+      width: 96px;
+      height: 96px;
+      margin: 0 auto 24px;
+      place-items: center;
+      border-radius: 26px;
+      background: linear-gradient(145deg, #ffe27a, #ff9f68);
+      box-shadow: 0 12px 30px rgb(255 159 104 / 30%);
+      font-size: 48px;
+    }
+
+    .game-screen[hidden],
+    .start-screen[hidden],
+    .game-over-screen[hidden] {
+      display: none;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 8vw, 3.25rem);
+      line-height: 1.1;
+    }
+
+    p {
+      margin: 16px 0 32px;
+      color: #e2defd;
+      font-size: 1.1rem;
+    }
+
+    .game-stats {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-bottom: 16px;
+    }
+
+    .score {
+      margin: 0;
+      color: #fff;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .lives {
+      margin: 0;
+      color: #e2defd;
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .record {
+      margin: 0;
+      color: #ffe27a;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .start-screen .record {
+      margin: 16px 0 28px;
+    }
+
+    .game-over-screen .record {
+      margin-bottom: 28px;
+    }
+
+    .storage-warning {
+      margin: 20px 0 0;
+      color: #ffe27a;
+      font-size: 0.9rem;
+    }
+
+    .storage-warning[hidden] {
+      display: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: min(58vh, 360px);
+      min-height: 200px;
+      border: 1px solid rgb(255 255 255 / 24%);
+      border-radius: 18px;
+      background: rgb(16 19 58 / 35%);
+      touch-action: none;
+    }
+
+    button {
+      min-width: 220px;
+      padding: 18px 36px;
+      border: 0;
+      border-radius: 999px;
+      color: #29205e;
+      background: linear-gradient(135deg, #ffe27a, #ffb568);
+      box-shadow: 0 10px 24px rgb(255 181 104 / 30%);
+      font: inherit;
+      font-size: 1.35rem;
+      font-weight: 750;
+      cursor: pointer;
+      transition: transform 160ms ease, box-shadow 160ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 14px 30px rgb(255 181 104 / 42%);
+    }
+
+    button:focus-visible {
+      outline: 3px solid #fff;
+      outline-offset: 5px;
+    }
+
+    @media (max-width: 420px) {
+      main {
+        padding: 48px 22px;
+      }
+
+      button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="start-screen" id="start-screen">
+      <div class="game-icon" aria-hidden="true">🎮</div>
+      <h1>Лови звёзды</h1>
+      <p>Готов к приключению?</p>
+      <p class="record">Рекорд: 0</p>
+      <button id="play-button" type="button">Играть</button>
+    </section>
+
+    <section class="game-screen" id="game-screen" hidden>
+      <div class="game-stats">
+        <h1 class="score" id="score">Звезды: 0</h1>
+        <p class="record">Рекорд: 0</p>
+        <p class="lives" id="lives">Жизни: 3</p>
+      </div>
+      <canvas id="game-field" aria-label="Игровое поле с корзиной"></canvas>
+    </section>
+
+    <section class="game-over-screen" id="game-over-screen" hidden>
+      <h1>Игра окончена</h1>
+      <p class="final-score" id="final-score">Итоговый счёт: 0</p>
+      <p class="record">Рекорд: 0</p>
+      <button id="restart-button" type="button">Заново</button>
+    </section>
+
+    <p class="storage-warning" id="storage-warning" role="status" aria-live="polite" hidden>
+      Не удалось получить доступ к сохранению. Рекорд может не сохраниться после закрытия страницы.
+    </p>
+  </main>
+
+  <script>
+    const playButton = document.getElementById("play-button");
+    const restartButton = document.getElementById("restart-button");
+    const startScreen = document.getElementById("start-screen");
+    const gameScreen = document.getElementById("game-screen");
+    const gameOverScreen = document.getElementById("game-over-screen");
+    const canvas = document.getElementById("game-field");
+    const context = canvas.getContext("2d");
+    const scoreLabel = document.getElementById("score");
+    const livesLabel = document.getElementById("lives");
+    const finalScoreLabel = document.getElementById("final-score");
+    const storageWarning = document.getElementById("storage-warning");
+    const recordLabels = document.querySelectorAll(".record");
+    const RECORD_STORAGE_KEY = "catch-stars-best-score";
+    const STAR_FALL_SPEED_PX_PER_SECOND = 90;
+    const STAR_SPAWN_INTERVAL_MS = 1000;
+    const STARTING_LIVES = 3;
+    const STAR_RADIUS = 12;
+    const basketHeight = 28;
+    const stars = [];
+    let basketWidth = 0;
+    let basketX = null;
+    let draggingPointerId = null;
+    let score = 0;
+    let record = 0;
+    let lives = STARTING_LIVES;
+    let spawnTimer = 0;
+    let lastFrameTime = null;
+    let animationFrameId = null;
+    let gameState = "start";
+    let storageWarningShown = false;
+
+    function updateHud() {
+      scoreLabel.textContent = `Звезды: ${score}`;
+      livesLabel.textContent = `Жизни: ${lives}`;
+    }
+
+    function updateRecordDisplay() {
+      for (const label of recordLabels) {
+        label.textContent = `Рекорд: ${record}`;
+      }
+    }
+
+    function showStorageWarning() {
+      if (storageWarningShown) {
+        return false;
+      }
+
+      storageWarningShown = true;
+      storageWarning.hidden = false;
+      return true;
+    }
+
+    function loadRecord() {
+      try {
+        const savedRecord = window.localStorage.getItem(RECORD_STORAGE_KEY);
+        if (savedRecord === null) {
+          return;
+        }
+
+        const parsedRecord = Number(savedRecord);
+        if (
+          savedRecord.trim() === "" ||
+          !Number.isFinite(parsedRecord) ||
+          !Number.isInteger(parsedRecord) ||
+          parsedRecord < 0
+        ) {
+          console.warn("Некорректный сохранённый рекорд; используется 0.");
+          return;
+        }
+
+        record = parsedRecord;
+      } catch (error) {
+        if (showStorageWarning()) {
+          console.error("Не удалось прочитать рекорд из localStorage.", error);
+        }
+      }
+    }
+
+    function saveRecord() {
+      try {
+        window.localStorage.setItem(RECORD_STORAGE_KEY, String(record));
+      } catch (error) {
+        if (showStorageWarning()) {
+          console.error("Не удалось сохранить рекорд в localStorage.", error);
+        }
+      }
+    }
+
+    function updateRecordForScore() {
+      if (score > record) {
+        record = score;
+        updateRecordDisplay();
+        saveRecord();
+      }
+    }
+
+    function prepareCanvas() {
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      const pixelRatio = window.devicePixelRatio || 1;
+      if (width === 0 || height === 0) {
+        return false;
+      }
+
+      const backingWidth = Math.round(width * pixelRatio);
+      const backingHeight = Math.round(height * pixelRatio);
+      if (canvas.width !== backingWidth) {
+        canvas.width = backingWidth;
+      }
+      if (canvas.height !== backingHeight) {
+        canvas.height = backingHeight;
+      }
+
+      context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+      basketWidth = Math.min(96, width * 0.3);
+      if (basketX === null) {
+        basketX = width / 2;
+      }
+      basketX = Math.max(basketWidth / 2, Math.min(width - basketWidth / 2, basketX));
+      return true;
+    }
+
+    function createStar() {
+      const width = canvas.clientWidth;
+      const availableWidth = Math.max(0, width - STAR_RADIUS * 2);
+      stars.push({
+        x: STAR_RADIUS + Math.random() * availableWidth,
+        y: STAR_RADIUS,
+        radius: STAR_RADIUS
+      });
+    }
+
+    function touchesBasket(star, previousY) {
+      const basketLeft = basketX - basketWidth / 2;
+      const basketRight = basketX + basketWidth / 2;
+      const basketTop = canvas.clientHeight - basketHeight - 18;
+      const basketBottom = basketTop + basketHeight;
+      const nearestX = Math.max(basketLeft, Math.min(star.x, basketRight));
+      const horizontalDistance = star.x - nearestX;
+      const segmentTop = Math.min(previousY, star.y);
+      const segmentBottom = Math.max(previousY, star.y);
+      let verticalDistance = 0;
+
+      if (segmentBottom < basketTop) {
+        verticalDistance = basketTop - segmentBottom;
+      } else if (segmentTop > basketBottom) {
+        verticalDistance = segmentTop - basketBottom;
+      }
+
+      return horizontalDistance ** 2 + verticalDistance ** 2 <= star.radius ** 2;
+    }
+
+    function updateGame(deltaSeconds) {
+      const height = canvas.clientHeight;
+      spawnTimer = Math.min(
+        spawnTimer + deltaSeconds * 1000,
+        STAR_SPAWN_INTERVAL_MS
+      );
+      if (spawnTimer >= STAR_SPAWN_INTERVAL_MS) {
+        createStar();
+        spawnTimer = 0;
+      }
+
+      for (let i = stars.length - 1; i >= 0; i--) {
+        const star = stars[i];
+        const previousY = star.y;
+        star.y += STAR_FALL_SPEED_PX_PER_SECOND * deltaSeconds;
+
+        if (touchesBasket(star, previousY)) {
+          stars.splice(i, 1);
+          score += 1;
+          updateHud();
+          updateRecordForScore();
+        } else if (star.y - star.radius > height) {
+          stars.splice(i, 1);
+          lives = Math.max(0, lives - 1);
+          updateHud();
+          if (lives === 0) {
+            endGame();
+            return;
+          }
+        }
+      }
+    }
+
+    function endGame() {
+      gameState = "gameover";
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
+      lastFrameTime = null;
+      if (draggingPointerId !== null && canvas.hasPointerCapture(draggingPointerId)) {
+        canvas.releasePointerCapture(draggingPointerId);
+      }
+      draggingPointerId = null;
+      finalScoreLabel.textContent = `Итоговый счёт: ${score}`;
+      updateRecordDisplay();
+      gameScreen.hidden = true;
+      gameOverScreen.hidden = false;
+    }
+
+    function startNewGame() {
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
+
+      stars.length = 0;
+      score = 0;
+      lives = STARTING_LIVES;
+      spawnTimer = 0;
+      lastFrameTime = null;
+      if (draggingPointerId !== null && canvas.hasPointerCapture(draggingPointerId)) {
+        canvas.releasePointerCapture(draggingPointerId);
+      }
+      draggingPointerId = null;
+      basketX = null;
+      gameState = "playing";
+      updateHud();
+      startScreen.hidden = true;
+      gameOverScreen.hidden = true;
+      gameScreen.hidden = false;
+      updateRecordDisplay();
+      startGameLoop();
+    }
+
+    function drawGame() {
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      context.clearRect(0, 0, width, height);
+
+      context.fillStyle = "#ffe27a";
+      for (const star of stars) {
+        context.beginPath();
+        context.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+        context.fill();
+      }
+
+      context.fillStyle = "#ffb568";
+      context.fillRect(
+        basketX - basketWidth / 2,
+        height - basketHeight - 18,
+        basketWidth,
+        basketHeight
+      );
+    }
+
+    function moveBasket(event) {
+      const rect = canvas.getBoundingClientRect();
+      const displayScale = rect.width / canvas.offsetWidth;
+      const contentLeft = rect.left + canvas.clientLeft * displayScale;
+      const pointerX = (event.clientX - contentLeft) / displayScale;
+
+      basketX = Math.max(
+        basketWidth / 2,
+        Math.min(canvas.clientWidth - basketWidth / 2, pointerX)
+      );
+    }
+
+    canvas.addEventListener("pointerdown", (event) => {
+      if (gameState !== "playing" || event.button !== 0 || draggingPointerId !== null) {
+        return;
+      }
+
+      draggingPointerId = event.pointerId;
+      canvas.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      moveBasket(event);
+    });
+
+    canvas.addEventListener("pointermove", (event) => {
+      if (gameState === "playing" && event.pointerId === draggingPointerId) {
+        event.preventDefault();
+        moveBasket(event);
+      }
+    });
+
+    function stopDragging(event) {
+      if (event.pointerId === draggingPointerId) {
+        draggingPointerId = null;
+      }
+    }
+
+    canvas.addEventListener("pointerup", stopDragging);
+    canvas.addEventListener("pointercancel", stopDragging);
+    canvas.addEventListener("lostpointercapture", stopDragging);
+
+    function gameLoop(timestamp) {
+      animationFrameId = null;
+      if (gameState !== "playing" || document.hidden) {
+        lastFrameTime = null;
+        return;
+      }
+
+      const deltaSeconds = lastFrameTime === null
+        ? 0
+        : Math.max(0, (timestamp - lastFrameTime) / 1000);
+      lastFrameTime = timestamp;
+
+      if (prepareCanvas()) {
+        updateGame(deltaSeconds);
+        if (gameState !== "playing") {
+          return;
+        }
+        drawGame();
+      }
+
+      animationFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    function startGameLoop() {
+      if (gameState === "playing" && !document.hidden && animationFrameId === null) {
+        lastFrameTime = null;
+        animationFrameId = requestAnimationFrame(gameLoop);
+      }
+    }
+
+    loadRecord();
+    updateRecordDisplay();
+    playButton.addEventListener("click", startNewGame);
+    restartButton.addEventListener("click", startNewGame);
+
+    document.addEventListener("visibilitychange", () => {
+      if (gameState !== "playing") {
+        return;
+      }
+
+      if (document.hidden) {
+        if (animationFrameId !== null) {
+          cancelAnimationFrame(animationFrameId);
+          animationFrameId = null;
+        }
+        lastFrameTime = null;
+      } else {
+        startGameLoop();
+      }
+    });
+  </script>
+</body>
+</html>
